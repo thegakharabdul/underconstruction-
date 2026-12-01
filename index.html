@@ -1,0 +1,256 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coming Soon</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #0b0b0b;
+            color: #ffffff;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 480px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 36px;
+            margin-bottom: 20px;
+        }
+
+        p {
+            color: #aaaaaa;
+            line-height: 1.7;
+            margin-bottom: 24px;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+
+        .primary {
+            background: #ffffff;
+            color: #000000;
+        }
+
+        .secondary {
+            background: #222222;
+            color: #ffffff;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: wait;
+        }
+
+        #status {
+            font-size: 13px;
+            margin-top: 15px;
+        }
+
+        #website {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Location sharing screen -->
+    <div class="container" id="permission">
+
+        <h1>Welcome</h1>
+
+        <p>
+            You may share your current location with the website
+            owner. Your coordinates and location accuracy will
+            be emailed through FormSubmit to
+            gakharabdulrehman@gmail.com.
+            Sharing is optional.
+        </p>
+
+        <button class="primary" id="allowButton"
+                onclick="requestLocation()">
+            Allow & Share Location
+        </button>
+
+        <button class="secondary" id="skipButton"
+                onclick="showWebsite()">
+            Continue Without Sharing
+        </button>
+
+        <p id="status" role="status"></p>
+
+    </div>
+
+    <!-- MAIN WEBSITE: Edit this section later -->
+    <div class="container" id="website">
+
+        <h1>Under Construction</h1>
+
+        <p>
+            Something new is coming.
+            Please check back soon.
+        </p>
+
+    </div>
+
+    <script>
+
+        const EMAIL = "gakharabdulrehman@gmail.com";
+
+        const endpoint = `https://formsubmit.co/ajax/${EMAIL}`;
+
+        const statusText = document.getElementById("status");
+        const allowButton = document.getElementById("allowButton");
+        const skipButton = document.getElementById("skipButton");
+
+        let cancelled = false;
+
+        function showWebsite() {
+            cancelled = true;
+
+            document.getElementById("permission").style.display = "none";
+
+            document.getElementById("website").style.display = "block";
+        }
+
+        function requestLocation() {
+
+            if (!navigator.geolocation || !window.isSecureContext) {
+                statusText.textContent =
+                    "Location is unavailable. Please use an HTTPS connection.";
+                return;
+            }
+
+            cancelled = false;
+            allowButton.disabled = true;
+
+            statusText.textContent = "Requesting location permission...";
+
+            navigator.geolocation.getCurrentPosition(
+                sendLocation,
+                handleError,
+                {
+                    enableHighAccuracy: true,
+                    timeout: 20000,
+                    maximumAge: 0
+                }
+            );
+        }
+
+        async function sendLocation(position) {
+
+            if (cancelled) return;
+
+            const latitude = position.coords.latitude;
+            const longitude = position.coords.longitude;
+            const accuracy = position.coords.accuracy;
+
+            const mapsLink =
+                `https://www.google.com/maps?q=${latitude},${longitude}`;
+
+            const data = {
+                _subject: "New Location Submission",
+                _template: "table",
+
+                Latitude: latitude,
+                Longitude: longitude,
+                Accuracy: `${Math.round(accuracy)} meters`,
+                Google_Maps: mapsLink,
+                Date_Time: new Date(position.timestamp).toISOString(),
+                Consent: "Visitor voluntarily shared their location"
+            };
+
+            statusText.textContent = "Sending your shared location...";
+            skipButton.disabled = true;
+
+            try {
+
+                const response = await fetch(endpoint, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Accept": "application/json"
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (
+                    !response.ok ||
+                    ![true, "true"].includes(result.success)
+                ) {
+                    throw new Error("Submission unsuccessful");
+                }
+
+                showWebsite();
+
+            } catch (error) {
+
+                statusText.textContent =
+                    "Location submission could not be confirmed.";
+
+                allowButton.disabled = false;
+                skipButton.disabled = false;
+            }
+        }
+
+        function handleError(error) {
+
+            if (cancelled) return;
+
+            switch (error.code) {
+
+                case 1:
+                    statusText.textContent =
+                        "Location permission was denied.";
+                    break;
+
+                case 2:
+                    statusText.textContent =
+                        "Your location is currently unavailable.";
+                    break;
+
+                case 3:
+                    statusText.textContent =
+                        "Location request timed out.";
+                    break;
+
+                default:
+                    statusText.textContent =
+                        "Unable to access your location.";
+            }
+
+            allowButton.disabled = false;
+        }
+
+    </script>
+
+</body>
+</html>
